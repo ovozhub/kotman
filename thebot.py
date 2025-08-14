@@ -7,7 +7,6 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update, ReplyKe
 from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler, ConversationHandler, MessageHandler, filters, ContextTypes
 from telethon import TelegramClient, errors
 from telethon.tl.functions.channels import CreateChannelRequest, InviteToChannelRequest
-from telethon.tl.types import ChatAdminRights
 
 # 📂 sessions papkasini yaratamiz
 os.makedirs("sessions", exist_ok=True)
@@ -28,11 +27,12 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # ——— Holatlar ———
-ASK_PASSWORD, SELECT_MODE, PHONE, CODE, PASSWORD, GROUP_RANGE, ADMIN_USERNAME = range(7)
+ASK_PASSWORD, SELECT_MODE, PHONE, CODE, PASSWORD, GROUP_RANGE = range(6)
 
 # ——— Session va avtorizatsiya boshqaruvlari ———
 sessions = {}  # {user_id: TelegramClient}
 authorized_users = set()  # Parol kiritgan userlar ID si
+
 
 # ——— START ———
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -43,6 +43,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("🔒 Kirish parolini kiriting:")
         return ASK_PASSWORD
 
+
 # ——— Parol tekshirish ———
 async def ask_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -51,6 +52,7 @@ async def ask_password(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
     authorized_users.add(user_id)
     return await show_menu(update)
+
 
 # ——— Menyu chiqarish ———
 async def show_menu(update: Update):
@@ -64,6 +66,7 @@ async def show_menu(update: Update):
         await update.callback_query.message.reply_text("Rejimni tanlang⚙️", reply_markup=InlineKeyboardMarkup(keyboard))
     return SELECT_MODE
 
+
 # ——— Rejim tanlash ———
 async def mode_chosen(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -75,6 +78,7 @@ async def mode_chosen(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     await query.message.reply_text("📞 Telefon raqamingizni yuboring:", reply_markup=keyboard)
     return PHONE
+
 
 # ——— Telefon qabul qilish ———
 async def phone_received(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -100,6 +104,7 @@ async def phone_received(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("✅ Akkount allaqachon ulangan.")
         return await after_login(update, context)
 
+
 # ——— Kod qabul qilish ———
 async def code_received(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -117,6 +122,7 @@ async def code_received(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     return await after_login(update, context)
 
+
 # ——— 2FA parol ———
 async def password_received(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -128,15 +134,17 @@ async def password_received(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
     return await after_login(update, context)
 
+
 # ——— Login tugagach ———
 async def after_login(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("📊 Nechta guruh yaratilsin? (masalan 1-5)")
     return GROUP_RANGE
 
+
 # ——— Guruh yaratish jarayoni ———
 async def background_group_creator(user_id, client, start, end, mode, context):
     created_channels = []
-    for i in range(start, end+1):
+    for i in range(start, end + 1):
         try:
             result = await client(CreateChannelRequest(
                 title=f"Guruh #{i}", about="Guruh sotiladi", megagroup=True
@@ -157,6 +165,7 @@ async def background_group_creator(user_id, client, start, end, mode, context):
     await client.disconnect()
     sessions.pop(user_id, None)
 
+
 # ——— Guruhlar soni qabul qilish ———
 async def group_range_received(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
@@ -172,6 +181,7 @@ async def group_range_received(update: Update, context: ContextTypes.DEFAULT_TYP
     asyncio.create_task(background_group_creator(update.effective_user.id, client, start, end, mode, context))
     return ConversationHandler.END
 
+
 # ——— Bekor qilish ———
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("❌ Bekor qilindi.")
@@ -180,9 +190,11 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await client.disconnect()
     return ConversationHandler.END
 
+
 # 🌐 WEB SERVER (Render uchun)
 async def handle(request):
     return web.Response(text="Bot alive!")
+
 
 async def start_webserver():
     app = web.Application()
@@ -193,6 +205,7 @@ async def start_webserver():
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
     logger.info(f"🌐 Web-server {port} portda ishga tushdi.")
+
 
 # 🤖 BOTNI ISHGA TUSHIRISH
 async def run_bot():
@@ -212,10 +225,8 @@ async def run_bot():
     app.add_handler(conv_handler)
     logger.info("🤖 Bot ishga tushdi.")
 
-    await app.initialize()
-    await app.start()
-    await app.updater.start_polling()
-    await app.updater.idle()
+    await app.run_polling()  # Updater ishlatmaymiz
+
 
 # ASOSIY ISHGA TUSHIRISH
 async def main():
@@ -223,6 +234,7 @@ async def main():
         start_webserver(),
         run_bot()
     )
+
 
 if __name__ == "__main__":
     asyncio.run(main())
